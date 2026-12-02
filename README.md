@@ -82,6 +82,10 @@ Only changes the platform forces or that tracking needs:
 * `batchRatio` has a minimum of 1. The predictor's `regions` is a text input (the SDK has no multi-select), and its memory is 24Gi
   (the built-in inference asks for 16Gi, which custom tools cannot declare). Run time is capped at 24 h (the built-in tool has no limit;
   its form says 5 h, unmeasured).
+* **Two input guards the built-in tool does not have**, both before training starts and both only for runs that would otherwise fail
+  or train on garbage: fewer than 2 antibodies surviving the alignment (the 80/20 split would leave an empty training set), and a blank
+  label on a row that survives the alignment (it stays NaN through the label scaling and turns the regression loss, and then every
+  weight, into NaN). A blank label on a row ANARCI drops anyway is still accepted. Valid runs are unchanged.
 * Weights come from the public hub, not a Tamarind bucket: `prajjwal1/bert-small` (config only) and `nferruz/ProtGPT2` at pinned revisions.
 * The vendored NOS tree carries the deltas Tamarind's image has over upstream commit `569f1c85`: epochs 1000 to 100, batch size 128 to 64,
   `train_seq_model.py` offline wandb environment, DDP `find_unused_parameters=True`, `chothia` numbering via `imgt`, a traceback print in

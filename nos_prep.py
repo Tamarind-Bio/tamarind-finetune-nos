@@ -137,6 +137,31 @@ def process_dataframe_with_alignment(df, heavy_col, light_col, verbose=False):
     return df
 
 
+def check_trainable(aligned, n_input, label_col):
+    """Refuse, before training starts, what would train on nothing or on NaN (not in the built-in tool, which let both through).
+
+    Only rows that survived alignment count, so a blank label on a row ANARCI drops anyway is still accepted, as before.
+    * fewer than two aligned rows: int(0.8 * n) leaves an empty train split (n=1) or n=0 leaves nothing, and the trainer then fails
+      deep inside StandardScaler or the DataLoader;
+    * a blank label: it survives StandardScaler as NaN and turns the regression loss, and with it every weight, into NaN as soon as
+      the row lands in a batch that trains the regression head.
+    """
+    if len(aligned) < 2:
+        raise TamarindInputError(
+            f"Only {len(aligned)} of the {n_input} antibodies could be aligned to AHo numbering (heavy chain 149 positions, light "
+            "chain 148; rabbit, rat, mouse, human, rhesus or camel), and at least 2 are needed to split the data into training "
+            "and validation sets. Check the heavy and light chain columns, then resubmit."
+        )
+    blank = aligned[aligned[label_col].isna()]
+    if len(blank):
+        rows = ", ".join(str(int(i) + 1) for i in blank.index[:5])
+        raise TamarindInputError(
+            f"Label column '{label_col}' has {len(blank)} blank value(s) among the {len(aligned)} antibodies that could be aligned "
+            f"(data rows {rows}{', ...' if len(blank) > 5 else ''}, counting the first row after the header as 1). A blank label "
+            "cannot be trained on. Fill them in or remove those rows, then resubmit."
+        )
+
+
 def prepare_training_set(csv_path, heavy_col, light_col, label_col, out_dir):
     """input.csv -> train.csv and valid.csv in out_dir (preprocess_nos.py `__main__`, get_inputs.nos before it).
 
@@ -149,6 +174,7 @@ def prepare_training_set(csv_path, heavy_col, light_col, label_col, out_dir):
 
     df_processed = process_dataframe_with_alignment(df, heavy_col, light_col, verbose=True)
     print(f"Processed dataframe shape: {df_processed.shape}")
+    check_trainable(df_processed, len(df), label_col)
 
     # Rename the label column to a fixed token. The label column name flows into a Hydra CLI override
     # (target_cols=[...]); spaces or other special characters in the user's column name break Hydra's override grammar.

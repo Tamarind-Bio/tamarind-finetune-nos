@@ -43,7 +43,7 @@ def trained(tmp_path, monkeypatch, antibody_csv, fake_anarci_modules, bert_small
     monkeypatch.delenv("TAMARIND_HYPERPARAMETERS", raising=False)
     monkeypatch.setenv("TAMARIND_INPUTS_FILE", str(tmp_path / "none.json"))
     monkeypatch.setenv("NOS_WORK_DIR", str(tmp_path / "work"))
-    monkeypatch.setenv("csvFile", str(antibody_csv))
+    monkeypatch.setenv("csvFile", json.dumps([str(antibody_csv)]))  # a one-element array: the list shape must be unwrapped
     monkeypatch.setenv("heavySequenceColumn", "heavy")
     monkeypatch.setenv("lightSequenceColumn", "light")
     monkeypatch.setenv("labelColumn", "pKd")

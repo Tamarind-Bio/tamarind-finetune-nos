@@ -19,7 +19,8 @@ from pathlib import Path
 import tamarind as tm
 
 import tm_track
-from nos_prep import prepare_training_set
+from nos_prep import TamarindInputError, prepare_training_set
+from platform_io import single_path
 
 ROOT = Path(__file__).resolve().parent
 NOS_DIR = ROOT / "nos"
@@ -52,7 +53,7 @@ EXTRA_OVERRIDES: list[str] = []  # Hydra overrides appended by the tests (empty 
 )
 def main():
     hp = tm.hyperparameters()
-    csv_file = os.environ.get("csvFile", "")
+    csv_file = single_path(os.environ.get("csvFile"), "csvFile", TamarindInputError)
     heavy = os.environ.get("heavySequenceColumn", "heavy_chain")
     light = os.environ.get("lightSequenceColumn", "light_chain")
     label = os.environ.get("labelColumn", "label")

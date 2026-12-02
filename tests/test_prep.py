@@ -60,3 +60,40 @@ def test_inputs_are_checked_before_the_gpu_is_reached():
     assert nos_infer.check_inputs("EVQL", "DIQM", "lcdr3 hcdr3") == ["lcdr3", "hcdr3"]
     with pytest.raises(ValueError, match="heavy chain and a light chain"):
         nos_infer.check_inputs("", "DIQM", "hcdr1")
+
+
+def _table(tmp_path, rows):
+    path = tmp_path / "t.csv"
+    path.write_text("heavy,light,pKd\n" + "\n".join(",".join(str(c) for c in r) for r in rows) + "\n")
+    return path
+
+
+GOOD_H, GOOD_L = "EVQLVESGG", "DIQMTQSPA"
+BAD_H = "BAD" + GOOD_H
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([(BAD_H, GOOD_L, 1.0), (BAD_H, GOOD_L, 2.0)], "Only 0 of the 2 antibodies could be aligned"),
+        ([(GOOD_H, GOOD_L, 1.0), (BAD_H, GOOD_L, 2.0), (BAD_H, GOOD_L, 3.0)], "Only 1 of the 3 antibodies could be aligned"),
+        ([(GOOD_H, GOOD_L, 1.0), (GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, 3.0)], r"has 1 blank value\(s\) among the 3 antibodies.*data rows 2,"),
+        ([(GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, 3.0)], r"has 2 blank value\(s\).*data rows 1, 2,"),
+    ],
+)
+def test_runs_that_would_train_on_nothing_or_on_nan_are_refused_before_training(tmp_path, rows, message):
+    with pytest.raises(nos_prep.TamarindInputError, match=message):
+        nos_prep.prepare_training_set(_table(tmp_path, rows), "heavy", "light", "pKd", tmp_path / "work")
+    assert not (tmp_path / "work" / "train.csv").exists()  # nothing was written for a trainer to pick up
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [(GOOD_H, GOOD_L, 1.0), (GOOD_H, GOOD_L, 2.0)],  # two aligned rows: one train, one validation
+        [(GOOD_H, GOOD_L, 1.0), (GOOD_H, GOOD_L, 2.0), (BAD_H, GOOD_L, "")],  # a blank label on a row ANARCI drops anyway
+    ],
+)
+def test_valid_runs_are_unchanged_by_the_guards(tmp_path, rows):
+    train, valid = nos_prep.prepare_training_set(_table(tmp_path, rows), "heavy", "light", "pKd", tmp_path / "work")
+    assert (len(train), len(valid)) == (1, 1) and not train["label"].isna().any() and not valid["label"].isna().any()
