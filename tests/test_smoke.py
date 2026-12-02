@@ -122,7 +122,7 @@ def test_predictor_infills_cdrs_with_the_registered_checkpoint(trained, tmp_path
     assert {"vh_seed", "vl_seed", "sample_num", "vh_mask", "vl_mask", "sample_tag", "model_tag", "fixed_length",
             "guidance_step_size", "guidance_stability_coef", "guidance_num_steps", "guidance_guidance_layer",
             "guidance_return_best", "autoregressive_sample"} <= set(df.columns)
-    assert set(df["sample_tag"]) == {"aho_hcdr1_hcdr2"} and set(df["model_tag"]) == {df["model_tag"][0]}
+    assert set(df["sample_tag"]) == {"aho_hcdr1_hcdr2"} and df["model_tag"].str.startswith("mlm_").all()  # one tag per configuration
     assert df["vh_sample"].str.len().gt(0).all()
 
     done = subprocess.run(

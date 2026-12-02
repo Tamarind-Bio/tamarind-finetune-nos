@@ -19,8 +19,11 @@ for p in (ROOT, ROOT / "nos"):
         sys.path.insert(0, str(p))
 
 AA = "ACDEFGHIKLMNPQRSTVWY"
-# prajjwal1/bert-small config.json at revision 0ec5f86f (MIT): the only part of that model NOS loads.
+# prajjwal1/bert-small config.json at revision 0ec5f86f (MIT): the only part of that model NOS loads. `model_type` is added: the hub
+# file has none and transformers then guesses the architecture from substrings of the path, which for a pytest tmp path
+# ("..._alignment_...") picked ALIGN.
 BERT_SMALL_CONFIG = {
+    "model_type": "bert",
     "hidden_size": 512, "hidden_act": "gelu", "initializer_range": 0.02, "vocab_size": 30522,
     "hidden_dropout_prob": 0.1, "num_attention_heads": 8, "type_vocab_size": 2, "max_position_embeddings": 512,
     "num_hidden_layers": 4, "intermediate_size": 2048, "attention_probs_dropout_prob": 0.1,
@@ -59,6 +62,18 @@ def fake_anarci_modules(tmp_path, monkeypatch):
     fakes.mkdir()
     (fakes / "anarci.py").write_text("def run_anarci(*a, **k):\n    raise RuntimeError('ANARCI is a stand-in in tests')\n")
     (fakes / "abnumber.py").write_text("class Chain:\n    pass\n")
+    # Upstream's get_trainer passes `strategy=None` on a machine without CUDA, which pytorch-lightning 2.5 rejects (the platform
+    # always has a GPU, so the branch never ran there). The product code is left as upstream wrote it; the CPU test process maps
+    # None to "auto" through sitecustomize.
+    (fakes / "sitecustomize.py").write_text(
+        "import pytorch_lightning as pl\n"
+        "_init = pl.Trainer.__init__\n"
+        "def _patched(self, *args, **kwargs):\n"
+        "    if 'strategy' in kwargs and kwargs['strategy'] is None:\n"
+        "        kwargs['strategy'] = 'auto'\n"
+        "    _init(self, *args, **kwargs)\n"
+        "pl.Trainer.__init__ = _patched\n"
+    )
     for name in ("anarci", "abnumber"):
         mod = types.ModuleType(name)
         monkeypatch.setitem(sys.modules, name, mod)
