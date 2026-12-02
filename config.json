@@ -1,0 +1,58 @@
+{
+  "displayName": "NOS Antibody Generation (open source)",
+  "description": "Finetune NOS (guided discrete diffusion over antibodies, MLM corruption) on your own heavy/light chain sequences with a numeric property label, watch the training and validation loss live, and use the finetuned model to infill antibody CDRs toward higher values of that property. Open-source port of the built-in NOS Antibody Generation and NOS Infilling tools.",
+  "tags": [
+    "finetuning",
+    "antibody",
+    "guided-diffusion",
+    "protein-design"
+  ],
+  "paperUrl": "https://arxiv.org/abs/2305.20009",
+  "inputs": [
+    {
+      "name": "csvFile",
+      "type": "file",
+      "extension": [
+        "csv"
+      ],
+      "required": true,
+      "displayName": "Training Data (Sequence + Property)",
+      "descr": "CSV file containing your heavy and light chain sequences and a numeric property of interest, one antibody per row."
+    },
+    {
+      "name": "heavySequenceColumn",
+      "type": "text",
+      "required": true,
+      "default": "heavy",
+      "displayName": "Heavy Chain Sequence Column",
+      "descr": "Title of the heavy sequence column"
+    },
+    {
+      "name": "lightSequenceColumn",
+      "type": "text",
+      "required": true,
+      "default": "light",
+      "displayName": "Light Chain Sequence Column",
+      "descr": "Title of the light sequence column"
+    },
+    {
+      "name": "labelColumn",
+      "type": "text",
+      "required": true,
+      "default": "pKd",
+      "displayName": "Label Column",
+      "descr": "Column that contains a numeric value for each sequence, which you want to optimize for (increase)"
+    },
+    {
+      "name": "modelType",
+      "type": "dropdown",
+      "options": [
+        "mlm"
+      ],
+      "default": "mlm",
+      "required": true,
+      "displayName": "Model Type",
+      "descr": "Type of model to train: MLM (discrete masked-language-model corruption)"
+    }
+  ]
+}
