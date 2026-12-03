@@ -62,12 +62,12 @@ def test_inputs_are_checked_before_the_gpu_is_reached():
         nos_infer.check_inputs("", "DIQM", "hcdr1")
 
 
-def _table(tmp_path, rows):
+def _table(tmp_path, rows, header="heavy,light,pKd"):
     path = tmp_path / "t.csv"
     if rows is None:  # a zero-byte upload: no header at all
         path.write_text("")
         return path
-    path.write_text("heavy,light,pKd\n" + "\n".join(",".join(str(c) for c in r) for r in rows) + "\n")
+    path.write_text(header + "\n" + "\n".join(",".join(str(c) for c in r) for r in rows) + "\n")
     return path
 
 
@@ -102,6 +102,44 @@ def test_runs_that_would_train_on_nothing_or_on_nan_are_refused_before_training(
 def test_valid_runs_are_unchanged_by_the_guards(tmp_path, rows):
     train, valid = nos_prep.prepare_training_set(_table(tmp_path, rows), "heavy", "light", "pKd", tmp_path / "work")
     assert (len(train), len(valid)) == (1, 1) and not train["label"].isna().any() and not valid["label"].isna().any()
+
+
+@pytest.mark.parametrize(
+    ("heavy", "light", "label"),
+    [
+        ("label", "light", "pKd"),  # the heavy header is the trainer's fixed target name: two `label` columns after a rename (Codex 4789074822)
+        ("heavy", "label", "pKd"),  # the same for the light header
+        ("seq", "light", "pKd"),  # a header the preparation adds (`seq`) used for a chosen column
+        ("heavy", "full_seq", "pKd"),
+        ("heavy", "light", "seq"),  # the numeric label itself called `seq` or `full_seq`: overwritten by the added sequence column
+        ("heavy", "light", "full_seq"),
+        ("label", "seq", "full_seq"),  # every chosen header is a name the tool uses
+        ("VH chain", "VL (light)", "pKd [uM]"),  # spaces and brackets, which Hydra's override grammar does not take
+    ],
+)
+def test_chosen_columns_are_renamed_together_so_no_header_collides(tmp_path, heavy, light, label):
+    rows = [(GOOD_H, GOOD_L, 1.5), (GOOD_H, GOOD_L, 2.5), (GOOD_H, GOOD_L, 3.5)]
+    train, valid = nos_prep.prepare_training_set(_table(tmp_path, rows, f"{heavy},{light},{label}"), heavy, light, label, tmp_path / "work")
+    for frame in (train, valid, pd.read_csv(tmp_path / "work" / "train.csv"), pd.read_csv(tmp_path / "work" / "valid.csv")):
+        assert list(frame.columns) == ["heavy", "light", "label", "seq", "full_seq"]  # the trainer reads label and full_seq, by these names
+    both = pd.concat([train, valid])
+    assert sorted(both["label"]) == [1.5, 2.5, 3.5]  # the target is the number column, not a sequence
+    assert set(both["heavy"]) == {GOOD_H} and set(both["light"]) == {GOOD_L} and set(both["seq"]) == {GOOD_H + GOOD_L}
+
+
+@pytest.mark.parametrize(
+    ("heavy", "light", "label", "message"),
+    [
+        ("heavy", "heavy", "pKd", "heavy chain column and the light chain column are both 'heavy'"),
+        ("heavy", "light", "heavy", "heavy chain column and the label column are both 'heavy'"),
+        ("heavy", "light", "light", "light chain column and the label column are both 'light'"),
+    ],
+)
+def test_one_header_chosen_for_two_roles_is_refused(tmp_path, heavy, light, label, message):
+    rows = [(GOOD_H, GOOD_L, 1.0), (GOOD_H, GOOD_L, 2.0)]
+    with pytest.raises(nos_prep.TamarindInputError, match=message):
+        nos_prep.prepare_training_set(_table(tmp_path, rows), heavy, light, label, tmp_path / "work")
+    assert not (tmp_path / "work" / "train.csv").exists()
 
 
 def test_the_nos_package_is_importable_for_the_model_load(monkeypatch):

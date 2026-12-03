@@ -36,8 +36,15 @@ def require_numeric_target(df, column, run_kind="a regression run"):
         )
 
 
+# The three user-chosen columns are renamed ONCE, together, to these canonical names, so a header that happens to be one of the names
+# this tool adds (`seq`, `full_seq`) or the trainer's fixed target (`label`) cannot collide with anything: the frame holds exactly
+# these three columns and prepare_training_set adds `seq` and `full_seq` to it.
+CANONICAL_COLUMNS = ("heavy", "light", "label")
+
+
 def check_input_table(csv_path, heavy_col, light_col, label_col):
-    """get_inputs.nos: the three chosen columns must exist and the label must be numeric. Returns the three-column frame."""
+    """get_inputs.nos: the three chosen columns must exist and the label must be numeric. Returns the three-column frame, its
+    columns renamed to CANONICAL_COLUMNS (heavy, light, label) in one step (the user's headers never reach the trainer)."""
     if not csv_path or not os.path.exists(str(csv_path)):
         raise TamarindInputError("CSV file not found")
     try:
@@ -50,13 +57,23 @@ def check_input_table(csv_path, heavy_col, light_col, label_col):
             f"Column(s) {', '.join(map(repr, missing))} not found in the uploaded CSV. "
             f"Columns found: {', '.join(map(str, df.columns))}."
         )
+    roles = {}
+    for role, column in (("heavy chain", heavy_col), ("light chain", light_col), ("label", label_col)):
+        if column in roles:
+            # One header for two roles was never a usable run (the same sequences as both chains align as nothing, a sequence column
+            # as the label is not numeric); say so instead of building a frame with one column fewer.
+            raise TamarindInputError(
+                f"The {roles[column]} column and the {role} column are both '{column}'. Choose a different column for each of "
+                "the heavy chain, the light chain and the label."
+            )
+        roles[column] = role
     if df.empty:
         # Before alignment: with no rows process_dataframe_with_alignment builds a frame without `seq` and dies on a bare KeyError.
         raise TamarindInputError("The uploaded CSV has a header but no data rows. It needs one row per antibody.")
     # NOS trains a guidance head on the label (StandardScaler -> regression), so a text column died in sklearn as a
     # bare "could not convert string to float". Blank labels are left alone here, as before.
     require_numeric_target(df, label_col, "the NOS guidance label")
-    return pd.DataFrame({heavy_col: df[heavy_col], light_col: df[light_col], label_col: df[label_col]})
+    return pd.DataFrame({"heavy": df[heavy_col], "light": df[light_col], "label": df[label_col]})
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -143,7 +160,7 @@ def process_dataframe_with_alignment(df, heavy_col, light_col, verbose=False):
     return df
 
 
-def check_trainable(aligned, n_input, label_col):
+def check_trainable(aligned, n_input, label_col, label_name=None):
     """Refuse, before training starts, what would train on nothing or on NaN (not in the built-in tool, which let both through).
 
     Only rows that survived alignment count, so a blank label on a row ANARCI drops anyway is still accepted, as before.
@@ -151,7 +168,9 @@ def check_trainable(aligned, n_input, label_col):
       deep inside StandardScaler or the DataLoader;
     * a blank label: it survives StandardScaler as NaN and turns the regression loss, and with it every weight, into NaN as soon as
       the row lands in a batch that trains the regression head.
+    `label_col` is the column to read; `label_name` (default the same) is the user's header, shown in the message.
     """
+    label_name = label_name or label_col
     if len(aligned) < 2:
         raise TamarindInputError(
             f"Only {len(aligned)} of the {n_input} antibodies could be aligned to AHo numbering (heavy chain 149 positions, light "
@@ -162,7 +181,7 @@ def check_trainable(aligned, n_input, label_col):
     if len(blank):
         rows = ", ".join(str(int(i) + 1) for i in blank.index[:5])
         raise TamarindInputError(
-            f"Label column '{label_col}' has {len(blank)} blank value(s) among the {len(aligned)} antibodies that could be aligned "
+            f"Label column '{label_name}' has {len(blank)} blank value(s) among the {len(aligned)} antibodies that could be aligned "
             f"(data rows {rows}{', ...' if len(blank) > 5 else ''}, counting the first row after the header as 1). A blank label "
             "cannot be trained on. Fill them in or remove those rows, then resubmit."
         )
@@ -178,13 +197,12 @@ def prepare_training_set(csv_path, heavy_col, light_col, label_col, out_dir):
     print(f"Original dataframe shape: {df.shape}")
     print(f"Columns: {df.columns.tolist()}")
 
-    df_processed = process_dataframe_with_alignment(df, heavy_col, light_col, verbose=True)
+    # check_input_table already renamed the three chosen columns to heavy, light and label, in one step. The label column name flows
+    # into a Hydra CLI override (target_cols=[label]); spaces or other special characters in the user's column name break Hydra's
+    # override grammar, and a user header equal to `label`, `seq` or `full_seq` would collide with a column used below.
+    df_processed = process_dataframe_with_alignment(df, "heavy", "light", verbose=True)
     print(f"Processed dataframe shape: {df_processed.shape}")
-    check_trainable(df_processed, len(df), label_col)
-
-    # Rename the label column to a fixed token. The label column name flows into a Hydra CLI override
-    # (target_cols=[...]); spaces or other special characters in the user's column name break Hydra's override grammar.
-    df_processed = df_processed.rename(columns={label_col: "label"})
+    check_trainable(df_processed, len(df), "label", label_name=label_col)
 
     # Create train-validation split
     shuffled_df = df_processed.sample(frac=1, random_state=42).reset_index(drop=True)

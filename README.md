@@ -96,6 +96,10 @@ Only changes the platform forces or that tracking needs:
   or train on garbage: fewer than 2 antibodies surviving the alignment (the 80/20 split would leave an empty training set), and a blank
   label on a row that survives the alignment (it stays NaN through the label scaling and turns the regression loss, and then every
   weight, into NaN). A blank label on a row ANARCI drops anyway is still accepted. Valid runs are unchanged.
+* **The heavy, light and label columns are renamed together, to `heavy`, `light` and `label`.** The built-in tool renamed only the label column, so a header
+  that is `label` (chosen as the heavy or light chain), or the `seq` / `full_seq` names the preparation adds, gave two columns of one name or overwrote a
+  chosen column, and the trainer's fixed target `label` then read antibody sequences. The frame now holds exactly the three chosen columns under those names, then
+  `seq` and `full_seq`. Choosing one header for two roles (for example the same column as heavy and light chain) is refused with a message; it never made a usable run.
 * Weights come from the public hub, not a Tamarind bucket: `prajjwal1/bert-small` (config only) and `nferruz/ProtGPT2` at pinned revisions.
 * The vendored NOS tree carries the deltas Tamarind's image has over upstream commit `569f1c85`: epochs 1000 to 100, batch size 128 to 64,
   `train_seq_model.py` offline wandb environment, DDP `find_unused_parameters=True`, `chothia` numbering via `imgt`, a traceback print in
