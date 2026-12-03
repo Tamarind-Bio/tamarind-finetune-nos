@@ -40,13 +40,19 @@ def check_input_table(csv_path, heavy_col, light_col, label_col):
     """get_inputs.nos: the three chosen columns must exist and the label must be numeric. Returns the three-column frame."""
     if not csv_path or not os.path.exists(str(csv_path)):
         raise TamarindInputError("CSV file not found")
-    df = pd.read_csv(csv_path)
+    try:
+        df = pd.read_csv(csv_path)
+    except pd.errors.EmptyDataError:
+        raise TamarindInputError("The uploaded CSV is empty. It needs a header row and one row per antibody.") from None
     missing = [c for c in (heavy_col, light_col, label_col) if c not in df.columns]
     if missing:
         raise TamarindInputError(
             f"Column(s) {', '.join(map(repr, missing))} not found in the uploaded CSV. "
             f"Columns found: {', '.join(map(str, df.columns))}."
         )
+    if df.empty:
+        # Before alignment: with no rows process_dataframe_with_alignment builds a frame without `seq` and dies on a bare KeyError.
+        raise TamarindInputError("The uploaded CSV has a header but no data rows. It needs one row per antibody.")
     # NOS trains a guidance head on the label (StandardScaler -> regression), so a text column died in sklearn as a
     # bare "could not convert string to float". Blank labels are left alone here, as before.
     require_numeric_target(df, label_col, "the NOS guidance label")

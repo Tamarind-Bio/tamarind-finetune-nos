@@ -64,6 +64,9 @@ def test_inputs_are_checked_before_the_gpu_is_reached():
 
 def _table(tmp_path, rows):
     path = tmp_path / "t.csv"
+    if rows is None:  # a zero-byte upload: no header at all
+        path.write_text("")
+        return path
     path.write_text("heavy,light,pKd\n" + "\n".join(",".join(str(c) for c in r) for r in rows) + "\n")
     return path
 
@@ -79,6 +82,8 @@ BAD_H = "BAD" + GOOD_H
         ([(GOOD_H, GOOD_L, 1.0), (BAD_H, GOOD_L, 2.0), (BAD_H, GOOD_L, 3.0)], "Only 1 of the 3 antibodies could be aligned"),
         ([(GOOD_H, GOOD_L, 1.0), (GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, 3.0)], r"has 1 blank value\(s\) among the 3 antibodies.*data rows 2,"),
         ([(GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, ""), (GOOD_H, GOOD_L, 3.0)], r"has 2 blank value\(s\).*data rows 1, 2,"),
+        (None, "The uploaded CSV is empty"),  # pandas raised EmptyDataError, which reached the customer unexplained
+        ([], "has a header but no data rows"),  # used to die on a bare KeyError ('seq') in process_dataframe_with_alignment
     ],
 )
 def test_runs_that_would_train_on_nothing_or_on_nan_are_refused_before_training(tmp_path, rows, message):
