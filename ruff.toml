@@ -1,0 +1,3 @@
+line-length = 120
+# vendored upstream NOS (kept as upstream wrote it)
+extend-exclude = ["nos"]

@@ -1,0 +1,23 @@
+# Vendored from ngruver/NOS @ 569f1c85 (MIT, see nos/LICENSE): scripts/utils.py.
+# Differences from upstream: the Tamarind deltas listed in README.md ("Differences from the built-in"), and the changes marked
+# "Tamarind patch" below, if any.
+import os
+import pandas as pd
+import torch
+from collections.abc import MutableMapping
+
+def flatten_config(d, parent_key='', sep='_'):
+    items = []
+    for k, v in d.items():
+        new_key = parent_key + sep + k if parent_key else k
+        if isinstance(v, MutableMapping):
+            items.extend(flatten_config(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
+    return dict(items)
+
+def convert_to_dict(obj):
+    try:
+        return {k: convert_to_dict(v) for k, v in dict(obj).items()}
+    except Exception:
+        return obj
