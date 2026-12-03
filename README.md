@@ -41,7 +41,12 @@ Epochs (100), batch size (64), timesteps (64) are fixed as in the built-in tool 
 * **Objective: `val/loss`, lower is better** (what upstream's ModelCheckpoint selects on). **`val/loss` is the diffusion negative
   log-likelihood only**: NOS adds the regression head's MSE to the training loss but not to the logged losses, so neither this selection
   nor the built-in one looks at how well the label head fits. `val/regression_mse` and `val/regression_spearman` are reported next to it;
-  the Spearman is a mean of per-batch values, not a dataset-level rank correlation.
+  the Spearman is a mean of per-batch values, not a dataset-level rank correlation. Two caveats, both identical in the built-in tool:
+  upstream scales each split's labels with that split's own mean and standard deviation (`nos/seq_models/data.py:124`, unchanged from
+  ngruver/NOS @ `569f1c85`) while the head learns the training scale, so `val/regression_mse` is not on the scale of
+  `train/regression_mse` (the Spearman is rank-based and unaffected); and a label column with a single value in the training rows
+  (always so for a two-antibody CSV) is scaled to all zeros: the run completes with finite losses (measured), the Spearman is
+  undefined and not reported, and the label head learns nothing to steer designs with.
 * **Checkpoints**: whenever `val/loss` improves, one directory holding the complete artifact (below). The platform registers the best.
 * **Datasets**: the 80% train and 20% validation rows (`tm.log_dataset`). The validation rows are also the selection set; there is no
   separate test set.
