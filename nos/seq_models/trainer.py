@@ -146,7 +146,12 @@ def get_trainer(config, num_train_batches):
         accelerator = "gpu"
         #strategy = "ddp"        
         # if torch.cuda.device_count() > 1:
-        strategy = DDPStrategy(find_unused_parameters=True)
+        # Tamarind patch (README.md, "Differences from the built-in"): upstream builds a DDP strategy on every GPU machine, one device
+        # included, which initialises torch.distributed. Inside the platform's pods that rendezvous never completed (the TCPStore
+        # timed out "will retry", "hostname of the client socket cannot be retrieved", staging job nos-sweep-1, cancelled after 30 min),
+        # so a single device now runs without a process group; a request for any other device count keeps DDP as before.
+        # ("auto" and not None: pytorch-lightning 2.5 rejects strategy=None.)
+        strategy = DDPStrategy(find_unused_parameters=True) if config.ngpu != 1 else "auto"
 
     trainer = pl.Trainer(
         default_root_dir=config.exp_dir,

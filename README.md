@@ -84,6 +84,11 @@ Only changes the platform forces or that tracking needs:
 * The best checkpoint is chosen by tm_track on `val/loss` (min), the criterion `select_nos_checkpoint.py` applied to upstream's
   `best_by_valid` directory; upstream's two top-5 `ModelCheckpoint` callbacks still run (their files stay in the scratch folder).
   The registered file is weights only.
+* **A single GPU runs without a process group.** Upstream's `get_trainer` builds `DDPStrategy(find_unused_parameters=True)` on every GPU machine, even for
+  `ngpu: 1` (the only value this tool uses; it is not a form field). On the platform that made Lightning initialise `torch.distributed` and the rendezvous never
+  completed (c10d "The server socket ... has timed out, will retry" and "The hostname of the client socket cannot be retrieved", job hung for 30 minutes
+  before being cancelled), so `seq_models/trainer.py` now sets the strategy only when `ngpu` is not 1. One device has nothing to synchronise, so training is the
+  same computation; a Hydra override such as `ngpu=2` still gets DDP as before.
 * `batchRatio` has a minimum of 1. The predictor's `regions` is a text input (the SDK has no multi-select), and its memory is 24Gi
   (the built-in inference asks for 16Gi, which custom tools cannot declare). Run time is capped at 24 h (the built-in tool has no limit;
   its form says 5 h, unmeasured).
