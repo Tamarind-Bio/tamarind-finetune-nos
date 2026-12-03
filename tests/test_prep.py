@@ -102,3 +102,14 @@ def test_runs_that_would_train_on_nothing_or_on_nan_are_refused_before_training(
 def test_valid_runs_are_unchanged_by_the_guards(tmp_path, rows):
     train, valid = nos_prep.prepare_training_set(_table(tmp_path, rows), "heavy", "light", "pKd", tmp_path / "work")
     assert (len(train), len(valid)) == (1, 1) and not train["label"].isna().any() and not valid["label"].isna().any()
+
+
+def test_the_nos_package_is_importable_for_the_model_load(monkeypatch):
+    # The platform runs `python train.py` from /app, where nos/ (the seq_models package) is not on sys.path, and load_model builds the
+    # model from a Hydra target in that package: it must put the path there itself (conftest adds it for the tests, which hid this).
+    import sys
+
+    kept = [p for p in sys.path if p not in (str(nos_infer.NOS_DIR), str(nos_infer.ROOT))]
+    monkeypatch.setattr(sys, "path", kept)
+    nos_infer.ensure_import_paths()
+    assert str(nos_infer.NOS_DIR) in sys.path and str(nos_infer.ROOT) in sys.path

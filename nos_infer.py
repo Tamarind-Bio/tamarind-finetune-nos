@@ -94,6 +94,15 @@ def sampling_kwargs_list(model_tag, guidance_kwargs=None):
     return out
 
 
+def ensure_import_paths():
+    """`seq_models` (the vendored NOS package) lives in nos/, which is not on sys.path when the platform runs `python train.py`
+    from /app (the tests put it there themselves). The model is built from a Hydra target in that package, so both load_model
+    and sample need it importable."""
+    for p in (str(NOS_DIR), str(ROOT)):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+
 def load_model(ckpt_path, base_model="mlm", vocab_file=VOCAB_FILE):
     """The NOS model for `base_model` (the Hydra `model` group the training recorded) with the finetuned weights."""
     import hydra
@@ -101,6 +110,7 @@ def load_model(ckpt_path, base_model="mlm", vocab_file=VOCAB_FILE):
     from hydra import compose, initialize_config_dir
     from hydra.core.global_hydra import GlobalHydra
 
+    ensure_import_paths()  # the Hydra target below is seq_models.model.mlm_diffusion.MLMDiffusion
     GlobalHydra.instance().clear()
     with initialize_config_dir(config_dir=str(CONFIG_DIR), version_base=None):
         config = compose(config_name="sample", overrides=[
@@ -135,9 +145,7 @@ def model_tag_of(config):
 
 def sample(model, config, heavy, light, regions, work_dir, vocab_file=VOCAB_FILE):
     """Run the whole grid for one (VH, VL) pair; returns combined_samples as a DataFrame, vh_sample and vl_sample first."""
-    for p in (str(NOS_DIR), str(ROOT)):
-        if p not in sys.path:
-            sys.path.insert(0, p)
+    ensure_import_paths()
     from seq_models.sample import sample_outer_loop
 
     work_dir = Path(work_dir)
