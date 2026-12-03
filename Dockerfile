@@ -43,17 +43,24 @@ ENV PATH=/opt/miniconda3/envs/nos_try2/bin:$PATH
 #   nferruz/ProtGPT2      (Apache-2.0)  BioPythonSeqLabeler in metrics.evaluate_samples (the training-time sampling
 #                                       callback every 4th epoch AND every sampling configuration at inference)
 ENV HF_HOME=/opt/hf
+# The code asks for both by name (default revision "main"), and a download by commit hash writes no refs/main, so the offline lookup
+# would find nothing: point refs/main at the pinned revision of each.
 RUN python -c "\
+import pathlib; \
 from huggingface_hub import snapshot_download; \
-snapshot_download('prajjwal1/bert-small', revision='0ec5f86f27c1a77d704439db5e01c307ea11b9d4', allow_patterns=['config.json']); \
-snapshot_download('nferruz/ProtGPT2', revision='ff981fc96771d6f6d3b6453f94772d3cb6c7b90b')" \
+hub = pathlib.Path('/opt/hf/hub'); \
+b = '0ec5f86f27c1a77d704439db5e01c307ea11b9d4'; g = 'ff981fc96771d6f6d3b6453f94772d3cb6c7b90b'; \
+snapshot_download('prajjwal1/bert-small', revision=b, allow_patterns=['config.json']); \
+snapshot_download('nferruz/ProtGPT2', revision=g); \
+[(hub / d / 'refs').mkdir(parents=True, exist_ok=True) or (hub / d / 'refs' / 'main').write_text(r) for d, r in (('models--prajjwal1--bert-small', b), ('models--nferruz--ProtGPT2', g))]" \
     && echo "95ee34898a635ad046aa3c53a08f50ca169ff67443db50c0ba328320d8ed1f04  $(find /opt/hf/hub/models--nferruz--ProtGPT2/blobs -size +1G)" | sha256sum -c -
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 
 # Fail the build loudly if the env or the tool imports are broken.
 RUN python -c "import torch, hydra, omegaconf, transformers, anarci, abnumber, pandas, numpy, sklearn, Bio, wandb, tamarind; \
 print('imports ok, torch', torch.__version__, 'wandb', wandb.__version__)" \
-    && python -c "from transformers import AutoConfig; AutoConfig.from_pretrained('prajjwal1/bert-small'); print('bert-small config ok offline')"
+    && python -c "from transformers import AutoConfig; AutoConfig.from_pretrained('prajjwal1/bert-small'); print('bert-small config ok offline')" \
+    && python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('nferruz/ProtGPT2'); print('ProtGPT2 tokenizer ok offline')"
 
 WORKDIR /app
 COPY . /app
