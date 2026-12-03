@@ -61,8 +61,8 @@ only its `state_dict`) and `tamarind_sidecar.json` (the model variant the sample
 comma or space separated from `hcdr1, hcdr2, hcdr3, lcdr1, lcdr2, lcdr3`, default `hcdr1,hcdr2`). It runs NOS's whole guidance grid, which
 is hard-coded in the built-in tool and ported as is: step size {1.0, 0.5, 0.1} x stability coefficient {10, 1, 0.1, 0.01, 0.001} x
 guidance steps {5, 10} x layer {last, first} x return-best {true, false} = 120 configurations, plus an autoregressive variant of each
-`return_best=false` one = **180 configurations of 10 samples, up to 1,800 rows per call** (about 80 minutes on a T4 according to the
-built-in tool's resource notes; not measured here). Output: `predictions.csv` with `vh_sample`, `vl_sample` first, then NOS's own columns
+`return_best=false` one = **180 configurations of 10 samples, up to 1,800 rows per call** (measured on staging, T4 / g4dn.2xlarge, one
+region `hcdr1`: 61 minutes and 1,800 rows; the built-in tool's resource notes say about 80). Output: `predictions.csv` with `vh_sample`, `vl_sample` first, then NOS's own columns
 (`vh_seed`, `vl_seed`, `sample_num`, `vh_mask`, `vl_mask`, `sample_tag`, `model_tag`, `fixed_length`, the `guidance_*` settings,
 `autoregressive_sample`).
 

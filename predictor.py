@@ -2,7 +2,7 @@
 
 Port of the built-in nos-inference (tamarind-utils @ 902329d6fde8543587ff656785029af3b68cfbf8, see nos_infer.py). One
 (VH, VL) pair per call; the call runs NOS's whole 180-configuration guidance grid (10 samples each, up to 1,800 rows;
-about 80 minutes on a T4 according to the built-in tool's resource notes, not measured here). The rows are
+measured 61 minutes on a T4 on staging for one region, 1,800 rows; the built-in tool's notes say about 80). The rows are
 predictions.csv with vh_sample and vl_sample first, then NOS's own columns (seeds, masks, the sampling configuration).
 
 Models trained by this tool only: the model row's `baseModel` is the sidecar's `baseModel` here.
