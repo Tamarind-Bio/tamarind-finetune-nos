@@ -33,7 +33,7 @@ RUN /opt/miniconda3/bin/conda tos accept --override-channels --channel https://r
 # nothing in the pinned closure moves.
 RUN /opt/miniconda3/envs/nos_try2/bin/pip install --no-cache-dir -c /opt/nos-build/nos-pip-requirements.txt \
     "biopython==1.79" \
-    https://github.com/Tamarind-Bio/tamarind-cli/archive/23aa8b33d5e0af24c53518a4eb9739329696eecf.tar.gz
+    https://github.com/Tamarind-Bio/tamarind-cli/archive/c8aca7ebf7a488032334caa7f3eb719caeb75183.tar.gz
 
 # `python` is the tool env's interpreter, and the env's `hmmscan` (ANARCI) resolves from the same bin directory.
 ENV PATH=/opt/miniconda3/envs/nos_try2/bin:$PATH

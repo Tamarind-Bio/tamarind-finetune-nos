@@ -58,6 +58,9 @@ def main():
     light = os.environ.get("lightSequenceColumn", "light_chain")
     label = os.environ.get("labelColumn", "label")
     model_type = os.environ.get("modelType") or "mlm"
+    # The architecture, not a pretrained model: NOS trains the diffusion network from scratch (prajjwal1/bert-small
+    # supplies only the BERT config, and ProtGPT2 only scores the samples it draws while training).
+    tm.base_model(f"nos-{model_type}-diffusion")
 
     work = Path(os.environ.get("NOS_WORK_DIR") or tempfile.mkdtemp(prefix="nos-work-"))
     work.mkdir(parents=True, exist_ok=True)
