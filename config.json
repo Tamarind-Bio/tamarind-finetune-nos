@@ -17,31 +17,35 @@
       ],
       "required": true,
       "displayName": "Training Data (Sequence + Property)",
-      "descr": "CSV file containing your heavy and light chain sequences and a numeric property of interest, one antibody per row."
+      "descr": "CSV file containing your heavy and light chain sequences and a numeric property of interest, one antibody per row.",
+      "example": "nos-example.csv"
     },
     {
       "name": "heavySequenceColumn",
-      "type": "text",
+      "type": "column",
       "required": true,
       "default": "heavy",
       "displayName": "Heavy Chain Sequence Column",
-      "descr": "Title of the heavy sequence column"
+      "descr": "Title of the heavy sequence column",
+      "example": "heavy"
     },
     {
       "name": "lightSequenceColumn",
-      "type": "text",
+      "type": "column",
       "required": true,
       "default": "light",
       "displayName": "Light Chain Sequence Column",
-      "descr": "Title of the light sequence column"
+      "descr": "Title of the light sequence column",
+      "example": "light"
     },
     {
       "name": "labelColumn",
-      "type": "text",
+      "type": "column",
       "required": true,
       "default": "pKd",
       "displayName": "Label Column",
-      "descr": "Column that contains a numeric value for each sequence, which you want to optimize for (increase)"
+      "descr": "Column that contains a numeric value for each sequence, which you want to optimize for (increase)",
+      "example": "pKd"
     },
     {
       "name": "modelType",
@@ -52,7 +56,8 @@
       "default": "mlm",
       "required": true,
       "displayName": "Model Type",
-      "descr": "Type of model to train: MLM (discrete masked-language-model corruption)"
+      "descr": "Type of model to train: MLM (discrete masked-language-model corruption)",
+      "optionsDescr": {"mlm": {"displayName": "MLM", "descr": "Discrete MLM corruption"}}
     }
   ]
 }
